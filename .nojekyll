@@ -1,0 +1,20 @@
+# Building Defect Detector - Railway Deployment
+
+This repository contains a Flask web application designed for Railway deployment.
+
+**⚠️ Note**: This is NOT a static website - it requires a server environment like Railway to run properly.
+
+## Railway Deployment
+This application is configured for Railway with:
+- `Procfile` for gunicorn server
+- `requirements.txt` for dependencies
+- `runtime.txt` for Python version
+
+## Local Development
+Run locally on port 7777:
+```bash
+python app.py
+```
+
+## GitHub Pages
+GitHub Pages is disabled for this repository as this is a server-side application.

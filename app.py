@@ -618,42 +618,62 @@ def calculate_risk_score(severity_dist, total_defects):
     return round(risk_score, 1)
 
 def generate_recommendations(categories, severity):
-    """Generate actionable recommendations based on defect analysis"""
+    """Generate specific, actionable recommendations based on defect analysis"""
+    total_defects = sum(categories.values())
     recommendations = [
-        f"Found {sum(categories.values())} defects requiring attention"
+        f"Professional building inspection identified {total_defects} defects requiring attention"
     ]
     
-    # Add severity-based recommendations
-    if severity['critical'] > 0:
+    # Add severity-based urgent recommendations
+    if severity.get('critical', 0) > 0:
         recommendations.append(
-            f"URGENT: {severity['critical']} critical issues need immediate professional assessment"
+            f"🚨 CRITICAL: {severity['critical']} life-safety issues require IMMEDIATE professional intervention"
         )
     
-    if severity['high'] > 0:
+    if severity.get('urgent', 0) > 0:
         recommendations.append(
-            f"HIGH PRIORITY: Schedule professional inspection for {severity['high']} high severity issues"
+            f"⚡ URGENT: {severity['urgent']} high-risk defects need professional assessment within 48 hours"
+        )
+        
+    if severity.get('high', 0) > 0:
+        recommendations.append(
+            f"📋 HIGH PRIORITY: Schedule qualified professionals to address {severity['high']} significant issues within 1-2 weeks"
         )
     
-    # Add category-specific recommendations
+    # Add specific category-based professional recommendations
     for category, count in categories.items():
         if category == 'structural' and count > 0:
             recommendations.append(
-                f"Structural issues detected: Consult a structural engineer"
+                f"🏗️ STRUCTURAL ({count} issues): Engage licensed structural engineer for load-bearing assessment and repair specifications"
             )
         elif category == 'moisture' and count > 0:
             recommendations.append(
-                f"Moisture problems found: Check for active leaks and consider dehumidification"
+                f"💧 MOISTURE/WATERPROOFING ({count} issues): Contact waterproofing specialist for leak investigation and remediation strategy"
             )
         elif category == 'electrical' and count > 0:
             recommendations.append(
-                f"Electrical issues present: Hire a certified electrician for safety assessment"
+                f"⚡ ELECTRICAL ({count} issues): Hire certified electrician for safety compliance testing and code violations correction"
+            )
+        elif category == 'plumbing' and count > 0:
+            recommendations.append(
+                f"🔧 PLUMBING ({count} issues): Schedule licensed plumber for pipe integrity testing and drainage system evaluation"
+            )
+        elif category == 'hvac' and count > 0:
+            recommendations.append(
+                f"🌡️ HVAC ({count} issues): Arrange HVAC technician for system performance evaluation and air quality testing"
             )
         elif category == 'safety' and count > 0:
             recommendations.append(
-                f"Safety hazards identified: Address these as highest priority"
+                f"🚨 SAFETY SYSTEMS ({count} issues): Priority engagement of fire safety engineer for code compliance review"
             )
     
-    recommendations.append("Document all findings for maintenance planning")
+    # Add professional documentation and follow-up recommendations
+    recommendations.extend([
+        "📊 Document all findings with photographs and measurements for insurance and warranty claims",
+        "📅 Establish maintenance schedule with qualified professionals for ongoing monitoring",
+        "💰 Obtain detailed cost estimates from multiple licensed contractors for remediation work",
+        "🔍 Schedule follow-up inspection post-remediation to verify completion and effectiveness"
+    ])
     
     return recommendations
 

@@ -521,7 +521,7 @@ class EnhancedDefectDetector:
         defect = {
             'category': category,
             'severity': severity,
-            'description': self._clean_description(sentence),
+            'description': self._create_specific_description(sentence, category, keyword, location, severity),
             'location': location,
             'confidence': round(confidence, 3),
             'keyword_matched': keyword,
@@ -718,6 +718,107 @@ class EnhancedDefectDetector:
             validated.append(defect)
         
         return validated
+    
+    def _create_specific_description(self, sentence: str, category: str, keyword: str, location: str, severity: str) -> str:
+        """Create specific, professional defect descriptions based on context and keywords."""
+        
+        # Clean the original sentence first
+        cleaned_sentence = self._clean_description(sentence)
+        
+        # Define specific description templates based on category and keywords
+        description_templates = {
+            'structural': {
+                'crack': f"Structural crack identified in {location.lower() if location != 'General' else 'building structure'}",
+                'column': f"Column integrity issue detected in {location.lower() if location != 'General' else 'structural framework'}",
+                'foundation': f"Foundation settlement or damage observed in {location.lower() if location != 'General' else 'building foundation'}",
+                'beam': f"Beam deflection or structural concern in {location.lower() if location != 'General' else 'structural system'}",
+                'wall': f"Wall structural integrity issue in {location.lower() if location != 'General' else 'building walls'}",
+                'settlement': f"Structural settlement damage affecting {location.lower() if location != 'General' else 'building stability'}",
+                'slab': f"Concrete slab deterioration or damage in {location.lower() if location != 'General' else 'structural elements'}"
+            },
+            'electrical': {
+                'wiring': f"Electrical wiring safety hazard identified in {location.lower() if location != 'General' else 'electrical system'}",
+                'power': f"Power system malfunction or failure in {location.lower() if location != 'General' else 'electrical infrastructure'}",
+                'electrical panel': f"Electrical panel requires inspection and maintenance in {location.lower() if location != 'General' else 'electrical room'}",
+                'lighting': f"Lighting system defect affecting safety in {location.lower() if location != 'General' else 'illuminated areas'}",
+                'outlet': f"Electrical outlet safety concern in {location.lower() if location != 'General' else 'electrical connections'}",
+                'circuit': f"Electrical circuit overload or malfunction in {location.lower() if location != 'General' else 'electrical system'}"
+            },
+            'moisture': {
+                'leak': f"Water leakage issue requiring immediate attention in {location.lower() if location != 'General' else 'affected area'}",
+                'water ingress': f"Water ingress compromising structural integrity in {location.lower() if location != 'General' else 'building envelope'}",
+                'damp': f"Rising damp affecting building materials in {location.lower() if location != 'General' else 'affected zones'}",
+                'moisture': f"Moisture infiltration threatening building integrity in {location.lower() if location != 'General' else 'vulnerable areas'}",
+                'water': f"Water damage or infiltration issue in {location.lower() if location != 'General' else 'building structure'}",
+                'stain': f"Water staining indicating active or past moisture problems in {location.lower() if location != 'General' else 'affected surfaces'}"
+            },
+            'plumbing': {
+                'drain': f"Drainage system blockage or malfunction in {location.lower() if location != 'General' else 'plumbing system'}",
+                'pipe': f"Plumbing pipe deterioration or damage in {location.lower() if location != 'General' else 'piping system'}",
+                'clog': f"Plumbing blockage requiring professional clearing in {location.lower() if location != 'General' else 'drainage system'}",
+                'leak': f"Plumbing leak causing water damage in {location.lower() if location != 'General' else 'plumbing infrastructure'}",
+                'tap': f"Plumbing fixture malfunction or damage in {location.lower() if location != 'General' else 'water supply system'}"
+            },
+            'hvac': {
+                'ventilation': f"HVAC ventilation system deficiency in {location.lower() if location != 'General' else 'climate control system'}",
+                'heating': f"Heating system malfunction affecting comfort in {location.lower() if location != 'General' else 'HVAC infrastructure'}",
+                'cooling': f"Cooling system failure or inefficiency in {location.lower() if location != 'General' else 'air conditioning system'}",
+                'air': f"Air quality or circulation issue in {location.lower() if location != 'General' else 'ventilation system'}"
+            },
+            'safety': {
+                'fire': f"Fire safety system deficiency requiring immediate attention in {location.lower() if location != 'General' else 'fire protection system'}",
+                'emergency': f"Emergency safety system malfunction in {location.lower() if location != 'General' else 'emergency response system'}",
+                'exit': f"Emergency exit access or signage issue in {location.lower() if location != 'General' else 'egress pathways'}",
+                'alarm': f"Safety alarm system malfunction in {location.lower() if location != 'General' else 'alarm infrastructure'}"
+            }
+        }
+        
+        # Try to find a specific template based on the keyword
+        if category in description_templates:
+            category_templates = description_templates[category]
+            
+            # Look for exact keyword matches first
+            if keyword.lower() in category_templates:
+                base_description = category_templates[keyword.lower()]
+            else:
+                # Look for partial matches in compound keywords
+                matched_template = None
+                for template_key, template_desc in category_templates.items():
+                    if template_key in keyword.lower() or keyword.lower() in template_key:
+                        matched_template = template_desc
+                        break
+                
+                if matched_template:
+                    base_description = matched_template
+                else:
+                    # Fallback to generic category description
+                    base_description = f"{category.title()} defect requiring professional assessment in {location.lower() if location != 'General' else 'building system'}"
+        else:
+            # Fallback for unknown categories
+            base_description = f"Building defect requiring professional inspection in {location.lower() if location != 'General' else 'building system'}"
+        
+        # Add severity context
+        if severity == 'critical':
+            severity_prefix = "CRITICAL: "
+        elif severity == 'high':
+            severity_prefix = "HIGH PRIORITY: "
+        elif severity == 'urgent':
+            severity_prefix = "URGENT: "
+        else:
+            severity_prefix = ""
+        
+        # Combine and finalize description
+        final_description = severity_prefix + base_description
+        
+        # If the generated description is too generic, use the cleaned original sentence
+        if len(final_description.split()) < 5 and len(cleaned_sentence) > len(final_description):
+            final_description = severity_prefix + cleaned_sentence
+        
+        # Ensure proper formatting
+        if not final_description.endswith('.'):
+            final_description += '.'
+        
+        return final_description[:250]  # Limit length but allow more detail
     
     def _clean_description(self, text: str) -> str:
         """Clean and format defect description."""

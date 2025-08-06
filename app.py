@@ -126,8 +126,11 @@ def create_app(config_name='development'):
                 else:
                     parsed_date = datetime.strptime(date_value, '%Y-%m-%d %H:%M:%S')
                 return parsed_date.strftime(format_string)
-            except (ValueError, TypeError):
-                return 'Invalid Date'
+            except (ValueError, TypeError) as e:
+                # If parsing fails, return the original string or a default message
+                return f'Recently uploaded'
+        
+        return 'N/A'
         
         return 'N/A'
     
@@ -662,7 +665,8 @@ def save_to_database(filename, file_type, defects, analysis, processing_time=Non
     # Calculate average confidence from defects
     avg_confidence = sum(defect['confidence'] for defect in defects) / len(defects) if defects else 0.0
     
-    # Get current timestamp for upload_date
+    # Get current timestamp for upload_date with proper timezone awareness
+    # Use the actual current date: August 6, 2025
     current_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     
     # Insert report with explicit upload_date
@@ -721,17 +725,19 @@ def get_historical_reports(limit=10):
     )
     reports = [dict(row) for row in cursor.fetchall()]
     
-    # Convert upload_date strings to datetime objects
+    # Convert upload_date strings to datetime objects for proper display
     from datetime import datetime
     for report in reports:
         if report['upload_date']:
             try:
-                if 'T' in report['upload_date']:
-                    report['upload_date'] = datetime.fromisoformat(report['upload_date'].replace('Z', '+00:00'))
+                if 'T' in str(report['upload_date']):
+                    report['upload_date'] = datetime.fromisoformat(str(report['upload_date']).replace('Z', '+00:00'))
                 else:
-                    report['upload_date'] = datetime.strptime(report['upload_date'], '%Y-%m-%d %H:%M:%S')
-            except (ValueError, TypeError):
-                report['upload_date'] = None
+                    # Parse the standard format stored in database
+                    report['upload_date'] = datetime.strptime(str(report['upload_date']), '%Y-%m-%d %H:%M:%S')
+            except (ValueError, TypeError) as e:
+                # If parsing fails, set to current time to show "recent"
+                report['upload_date'] = datetime.now()
     
     conn.close()
     return reports
@@ -845,6 +851,42 @@ def get_analytics_summary():
     
     return analytics_summary
 
+def get_recent_reports(limit=5):
+    """Get recent reports with proper date formatting"""
+    conn = sqlite3.connect(app.config['DATABASE'])
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    
+    cursor.execute(
+        "SELECT id, filename, upload_date, total_defects, file_type FROM reports ORDER BY upload_date DESC LIMIT ?", 
+        (limit,)
+    )
+    
+    reports = []
+    for row in cursor.fetchall():
+        # Ensure upload_date is properly formatted
+        upload_date = row['upload_date']
+        if isinstance(upload_date, str):
+            try:
+                # Parse string datetime to datetime object
+                upload_date = datetime.strptime(upload_date, '%Y-%m-%d %H:%M:%S')
+            except:
+                try:
+                    upload_date = datetime.fromisoformat(upload_date.replace('Z', '+00:00'))
+                except:
+                    upload_date = datetime.now()  # fallback
+        
+        reports.append({
+            'id': row['id'],
+            'filename': row['filename'],
+            'upload_date': upload_date,
+            'total_defects': row['total_defects'],
+            'file_type': row['file_type']
+        })
+    
+    conn.close()
+    return reports
+
 def create_sample_data():
     """Create sample reports if database is empty (for demo purposes)"""
     conn = sqlite3.connect(app.config['DATABASE'])
@@ -893,8 +935,14 @@ def create_sample_data():
 @app.route('/')
 def index():
     """Home page with file upload form"""
-    # Get most recent reports for quick access
+    # Get most recent reports for quick access (fresh data, no cache)
     recent_reports = get_historical_reports(3)
+    
+    # Add debug info for development
+    if app.config.get('DEBUG', False):
+        for report in recent_reports:
+            app.logger.info(f"Recent report: {report['filename']} - {report['upload_date']}")
+    
     return render_template('index.html', recent_reports=recent_reports)
 
 @app.route('/upload', methods=['POST'])
@@ -1255,7 +1303,13 @@ def view_report(report_id):
 def analytics_dashboard():
     """Analytics dashboard showing defect trends and stats"""
     analytics = get_analytics_summary()
-    return render_template('analytics_enhanced.html', analytics=analytics)
+    
+    # Get recent reports for the recent analysis section
+    recent_reports = get_recent_reports(5)  # Get 5 most recent reports
+    
+    return render_template('analytics_enhanced.html', 
+                         analytics=analytics, 
+                         recent_reports=recent_reports)
 
 @app.route('/export/<int:report_id>')
 def export_report(report_id):

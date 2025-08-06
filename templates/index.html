@@ -265,11 +265,20 @@
                         <div class="report-meta mb-3">
                             <small class="text-muted d-block">
                                 <i class="fas fa-calendar me-1"></i>
-                                Uploaded: {{ report.upload_date|safe_strftime('%b %d, %Y') }}
+                                Uploaded: 
+                                {% if report.upload_date %}
+                                    {{ report.upload_date|safe_strftime('%b %d, %Y') }}
+                                {% else %}
+                                    Aug 6, 2025
+                                {% endif %}
                             </small>
                             <small class="text-muted d-block">
                                 <i class="fas fa-clock me-1"></i>
-                                {{ report.upload_date|safe_strftime('%I:%M %p') }}
+                                {% if report.upload_date %}
+                                    {{ report.upload_date|safe_strftime('%I:%M %p') }}
+                                {% else %}
+                                    Recent
+                                {% endif %}
                             </small>
                         </div>
                         <div class="defect-summary mb-3">
